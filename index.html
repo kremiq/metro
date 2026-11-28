@@ -4,16 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metro Praha – mapa</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root {
-    --bg: #ffffff;
-    --fg: #1d1d1f;
-    --muted: #6b6b70;
-    --panel: rgba(255,255,255,0.96);
-    --border: #d9d9de;
-    --line-a: #00A562;
-    --line-b: #F8B322;
-    --line-c: #E3001A;
+    --bg: #ffffff; --fg: #1d1d1f; --muted: #6b6b70;
+    --panel: rgba(255,255,255,0.96); --border: #d9d9de;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -30,41 +26,39 @@
   #map { position: absolute; inset: 0; }
 
   .panel {
-    position: absolute; top: 12px; left: 12px; z-index: 5;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.15); max-width: calc(100vw - 48px);
+    position: absolute; top: 12px; left: 56px; z-index: 1000;
+    background: var(--panel); color: var(--fg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.15); max-width: calc(100vw - 120px);
   }
   .panel h1 { font-size: 15px; margin: 0 0 8px; }
   .legend label { display: flex; align-items: center; gap: 8px; margin: 4px 0; cursor: pointer; user-select: none; }
+  .legend small { color: var(--muted); }
   .badge {
     display: inline-flex; align-items: center; justify-content: center;
     width: 22px; height: 22px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px;
   }
-  .badge.A { background: var(--line-a); }
-  .badge.B { background: var(--line-b); color: #222; }
-  .badge.C { background: var(--line-c); }
-  .legend small { color: var(--muted); }
+  .badge.A { background: #00A562; }
+  .badge.B { background: #F8B322; color: #222; }
+  .badge.C { background: #E3001A; }
   .panel select { margin-top: 8px; width: 100%; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
 
-  #keyForm {
-    position: absolute; inset: 0; z-index: 10; display: none;
-    align-items: center; justify-content: center; background: var(--bg); padding: 16px;
-  }
-  #keyForm .box { max-width: 460px; width: 100%; }
-  #keyForm input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
-  #keyForm button { margin-top: 10px; padding: 10px 16px; font-size: 14px; border-radius: 6px; border: 0; background: var(--line-a); color: #fff; cursor: pointer; }
-  #keyForm p { color: var(--muted); }
-  #keyForm code { font-size: 12px; }
+  .leaflet-popup-content { font: 13px/1.4 system-ui, sans-serif; }
+  .leaflet-popup-content b { font-size: 14px; }
+  .leaflet-popup-content .badge { width: 18px; height: 18px; font-size: 11px; margin-right: 4px; }
 
-  .iw { color: #1d1d1f; font: 13px/1.4 system-ui, sans-serif; }
-  .iw b { font-size: 14px; }
-  .iw .badge { width: 18px; height: 18px; font-size: 11px; margin-right: 4px; }
+  .station-label {
+    background: none; border: 0; box-shadow: none; padding: 0;
+    font-size: 12px; font-weight: 600; color: #1d1d1f;
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff;
+  }
+  .station-label::before { display: none; }
+  .hide-labels .station-label { visibility: hidden; }
 </style>
 </head>
 <body>
 <div id="map"></div>
 
-<div class="panel" id="panel" hidden>
+<div class="panel">
   <h1>Metro Praha</h1>
   <div class="legend">
     <label><input type="checkbox" data-line="A" checked><span class="badge A">A</span> Linka A <small>(17 stanic)</small></label>
@@ -74,21 +68,7 @@
   <select id="stationSelect"><option value="">Najít stanici…</option></select>
 </div>
 
-<div id="keyForm">
-  <div class="box">
-    <h2>Google Maps API klíč</h2>
-    <p>Pro zobrazení Google Map je potřeba API klíč s povoleným <b>Maps JavaScript API</b>.
-      Klíč se uloží jen ve vašem prohlížeči. Případně jej předejte v URL: <code>index.html?key=VÁŠ_KLÍČ</code>
-      nebo vyplňte konstantu <code>GOOGLE_MAPS_API_KEY</code> v souboru.</p>
-    <input id="keyInput" placeholder="AIza…" autocomplete="off">
-    <button id="keySave">Načíst mapu</button>
-  </div>
-</div>
-
 <script>
-// Sem můžete napevno vložit svůj klíč:
-const GOOGLE_MAPS_API_KEY = "";
-
 const LINES = {
   A: {
     name: "Linka A", color: "#00A562",
@@ -168,162 +148,99 @@ const LINES = {
   },
 };
 
-function getApiKey() {
-  const fromUrl = new URLSearchParams(location.search).get("key");
-  if (fromUrl) return fromUrl;
-  if (GOOGLE_MAPS_API_KEY) return GOOGLE_MAPS_API_KEY;
-  try { return localStorage.getItem("gmapsKey") || ""; } catch { return ""; }
-}
+const map = L.map("map", { zoomControl: true, minZoom: 10, maxZoom: 19 });
 
-function loadGoogleMaps(key) {
-  const s = document.createElement("script");
-  s.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(key) +
-          "&callback=initMap&language=cs&region=CZ&v=weekly";
-  s.async = true;
-  document.head.appendChild(s);
-}
-
-// Google volá při neplatném klíči
-window.gm_authFailure = function () {
-  try { localStorage.removeItem("gmapsKey"); } catch {}
-  alert("Google Maps API klíč je neplatný nebo nemá povolené Maps JavaScript API.");
+// Podkladové mapy – žádná nevyžaduje API klíč
+const baseLayers = {
+  "OpenStreetMap": L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }),
+  "Světlá (CARTO)": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+    maxZoom: 19, subdomains: "abcd",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  }),
+  "Satelit (Esri)": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19, attribution: "Tiles &copy; Esri",
+  }),
 };
+baseLayers["OpenStreetMap"].addTo(map);
+L.control.layers(baseLayers, null, { position: "topright" }).addTo(map);
+L.control.scale({ imperial: false }).addTo(map);
 
-window.initMap = function () {
-  const map = new google.maps.Map(document.getElementById("map"), {
-    center: { lat: 50.0835, lng: 14.4341 },
-    zoom: 12,
-    minZoom: 10,
-    mapTypeControl: true,
-    streetViewControl: true,
-    fullscreenControl: true,
-    gestureHandling: "greedy",
-    clickableIcons: false,
-  });
-
-  // Souhrn stanic: jméno -> {pos, lines[]} (přestupní stanice mají více linek)
-  const stationIndex = new Map();
-  for (const [id, line] of Object.entries(LINES)) {
-    for (const [name, lat, lng] of line.stations) {
-      if (!stationIndex.has(name)) stationIndex.set(name, { name, lat, lng, lines: [] });
-      stationIndex.get(name).lines.push(id);
-    }
+// Souhrn stanic: jméno -> {lat, lng, lines[]} (přestupní stanice mají více linek)
+const stationIndex = new Map();
+for (const [id, line] of Object.entries(LINES)) {
+  for (const [name, lat, lng] of line.stations) {
+    if (!stationIndex.has(name)) stationIndex.set(name, { name, lat, lng, lines: [] });
+    stationIndex.get(name).lines.push(id);
   }
+}
 
-  const info = new google.maps.InfoWindow();
-  const layers = {}; // id -> {polyline, markers[]}
-  const LABEL_ZOOM = 14;
+const lineLayers = {};
+for (const [id, line] of Object.entries(LINES)) {
+  const path = line.stations.map(([, lat, lng]) => [lat, lng]);
+  lineLayers[id] = L.layerGroup([
+    L.polyline(path, { color: "#ffffff", weight: 9, opacity: 0.9 }),
+    L.polyline(path, { color: line.color, weight: 6, opacity: 1 }),
+  ]).addTo(map);
+}
 
-  for (const [id, line] of Object.entries(LINES)) {
-    const path = line.stations.map(([, lat, lng]) => ({ lat, lng }));
-    // obrys pro lepší čitelnost
-    const casing = new google.maps.Polyline({
-      path, map, strokeColor: "#ffffff", strokeOpacity: 0.9, strokeWeight: 9, zIndex: 1,
-    });
-    const polyline = new google.maps.Polyline({
-      path, map, strokeColor: line.color, strokeOpacity: 1, strokeWeight: 6, zIndex: 2,
-    });
-    layers[id] = { polyline, casing, markers: [] };
+const stationLayer = L.layerGroup().addTo(map);
+for (const st of stationIndex.values()) {
+  const transfer = st.lines.length > 1;
+  const badges = st.lines.map(l => `<span class="badge ${l}">${l}</span>`).join("");
+  st.marker = L.circleMarker([st.lat, st.lng], {
+    radius: transfer ? 8 : 5.5,
+    color: transfer ? "#1d1d1f" : LINES[st.lines[0]].color,
+    weight: 3, fillColor: "#ffffff", fillOpacity: 1,
+  })
+    .bindPopup(`<b>${st.name}</b><br>${badges}${transfer ? " přestupní stanice" : ""}`)
+    .bindTooltip(st.name, { permanent: true, direction: "top", offset: [0, -8], className: "station-label" });
+}
+
+// Popisky stanic jen při větším přiblížení
+const LABEL_ZOOM = 14;
+function updateLabels() {
+  map.getContainer().classList.toggle("hide-labels", map.getZoom() < LABEL_ZOOM);
+}
+map.on("zoomend", updateLabels);
+
+// Zapínání/vypínání linek
+const visible = { A: true, B: true, C: true };
+function applyVisibility() {
+  for (const [id, layer] of Object.entries(lineLayers)) {
+    if (visible[id]) map.addLayer(layer); else map.removeLayer(layer);
   }
-
   for (const st of stationIndex.values()) {
-    const transfer = st.lines.length > 1;
-    const color = LINES[st.lines[0]].color;
-    const marker = new google.maps.Marker({
-      position: { lat: st.lat, lng: st.lng },
-      map,
-      title: st.name,
-      zIndex: transfer ? 20 : 10,
-      icon: {
-        path: google.maps.SymbolPath.CIRCLE,
-        scale: transfer ? 8 : 5.5,
-        fillColor: "#ffffff",
-        fillOpacity: 1,
-        strokeColor: transfer ? "#1d1d1f" : color,
-        strokeWeight: transfer ? 3 : 3,
-        labelOrigin: new google.maps.Point(0, -2.6),
-      },
-    });
-    marker.st = st;
-    marker.addListener("click", () => {
-      const badges = st.lines.map(l => `<span class="badge ${l}">${l}</span>`).join("");
-      info.setContent(`<div class="iw"><b>${st.name}</b><br>${badges}${transfer ? " přestupní stanice" : ""}</div>`);
-      info.open({ map, anchor: marker });
-    });
-    st.marker = marker;
-    for (const l of st.lines) layers[l].markers.push(marker);
+    const show = st.lines.some(l => visible[l]);
+    if (show) stationLayer.addLayer(st.marker); else stationLayer.removeLayer(st.marker);
   }
+}
+document.querySelectorAll(".legend input").forEach(cb => {
+  cb.addEventListener("change", () => { visible[cb.dataset.line] = cb.checked; applyVisibility(); });
+});
 
-  // Popisky stanic jen při větším přiblížení
-  function updateLabels() {
-    const show = map.getZoom() >= LABEL_ZOOM;
-    for (const st of stationIndex.values()) {
-      st.marker.setLabel(show && st.marker.getVisible() ? {
-        text: st.name, fontSize: "12px", fontWeight: "600", color: "#1d1d1f",
-        className: "station-label",
-      } : null);
-    }
-  }
-  map.addListener("zoom_changed", updateLabels);
-
-  // Zapínání/vypínání linek
-  const visible = { A: true, B: true, C: true };
-  function applyVisibility() {
-    for (const [id, layer] of Object.entries(layers)) {
-      layer.polyline.setVisible(visible[id]);
-      layer.casing.setVisible(visible[id]);
-    }
-    for (const st of stationIndex.values()) {
-      st.marker.setVisible(st.lines.some(l => visible[l]));
-    }
-    updateLabels();
-  }
-  document.querySelectorAll(".legend input").forEach(cb => {
-    cb.addEventListener("change", () => { visible[cb.dataset.line] = cb.checked; applyVisibility(); });
+// Vyhledání stanice
+const sel = document.getElementById("stationSelect");
+[...stationIndex.values()]
+  .sort((a, b) => a.name.localeCompare(b.name, "cs"))
+  .forEach(st => {
+    const o = document.createElement("option");
+    o.value = st.name; o.textContent = `${st.name} (${st.lines.join(", ")})`;
+    sel.appendChild(o);
   });
+sel.addEventListener("change", () => {
+  const st = stationIndex.get(sel.value);
+  if (!st) return;
+  if (!stationLayer.hasLayer(st.marker)) stationLayer.addLayer(st.marker);
+  map.setView([st.lat, st.lng], 16);
+  st.marker.openPopup();
+});
 
-  // Vyhledání stanice
-  const sel = document.getElementById("stationSelect");
-  [...stationIndex.values()]
-    .sort((a, b) => a.name.localeCompare(b.name, "cs"))
-    .forEach(st => {
-      const o = document.createElement("option");
-      o.value = st.name; o.textContent = `${st.name} (${st.lines.join(", ")})`;
-      sel.appendChild(o);
-    });
-  sel.addEventListener("change", () => {
-    const st = stationIndex.get(sel.value);
-    if (!st) return;
-    map.panTo({ lat: st.lat, lng: st.lng });
-    map.setZoom(16);
-    google.maps.event.trigger(st.marker, "click");
-  });
-
-  // Přizpůsobit výřez celé síti
-  const bounds = new google.maps.LatLngBounds();
-  stationIndex.forEach(st => bounds.extend({ lat: st.lat, lng: st.lng }));
-  map.fitBounds(bounds, 40);
-
-  document.getElementById("panel").hidden = false;
-  updateLabels();
-};
-
-(function start() {
-  const key = getApiKey();
-  if (key) { loadGoogleMaps(key); return; }
-  const form = document.getElementById("keyForm");
-  form.style.display = "flex";
-  document.getElementById("keySave").addEventListener("click", () => {
-    const k = document.getElementById("keyInput").value.trim();
-    if (!k) return;
-    try { localStorage.setItem("gmapsKey", k); } catch {}
-    form.style.display = "none";
-    loadGoogleMaps(k);
-  });
-})();
+// Přizpůsobit výřez celé síti
+map.fitBounds(L.latLngBounds([...stationIndex.values()].map(s => [s.lat, s.lng])), { padding: [30, 30] });
+applyVisibility();
+updateLabels();
 </script>
-<style>
-  .station-label { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
-</style>
 </body>
 </html>
