@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metro Praha – mapa</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1d1d1f;
+    --muted: #6b6b70;
+    --panel: rgba(255,255,255,0.96);
+    --border: #d9d9de;
+    --line-a: #00A562;
+    --line-b: #F8B322;
+    --line-c: #E3001A;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111114; --fg: #f2f2f5; --muted: #a0a0a8;
+      --panel: rgba(28,28,32,0.96); --border: #3a3a40;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111114; --fg: #f2f2f5; --muted: #a0a0a8;
+    --panel: rgba(28,28,32,0.96); --border: #3a3a40;
+  }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #map { position: absolute; inset: 0; }
+
+  .panel {
+    position: absolute; top: 12px; left: 12px; z-index: 5;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.15); max-width: calc(100vw - 48px);
+  }
+  .panel h1 { font-size: 15px; margin: 0 0 8px; }
+  .legend label { display: flex; align-items: center; gap: 8px; margin: 4px 0; cursor: pointer; user-select: none; }
+  .badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px;
+  }
+  .badge.A { background: var(--line-a); }
+  .badge.B { background: var(--line-b); color: #222; }
+  .badge.C { background: var(--line-c); }
+  .legend small { color: var(--muted); }
+  .panel select { margin-top: 8px; width: 100%; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+
+  #keyForm {
+    position: absolute; inset: 0; z-index: 10; display: none;
+    align-items: center; justify-content: center; background: var(--bg); padding: 16px;
+  }
+  #keyForm .box { max-width: 460px; width: 100%; }
+  #keyForm input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+  #keyForm button { margin-top: 10px; padding: 10px 16px; font-size: 14px; border-radius: 6px; border: 0; background: var(--line-a); color: #fff; cursor: pointer; }
+  #keyForm p { color: var(--muted); }
+  #keyForm code { font-size: 12px; }
+
+  .iw { color: #1d1d1f; font: 13px/1.4 system-ui, sans-serif; }
+  .iw b { font-size: 14px; }
+  .iw .badge { width: 18px; height: 18px; font-size: 11px; margin-right: 4px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="panel" id="panel" hidden>
+  <h1>Metro Praha</h1>
+  <div class="legend">
+    <label><input type="checkbox" data-line="A" checked><span class="badge A">A</span> Linka A <small>(17 stanic)</small></label>
+    <label><input type="checkbox" data-line="B" checked><span class="badge B">B</span> Linka B <small>(24 stanic)</small></label>
+    <label><input type="checkbox" data-line="C" checked><span class="badge C">C</span> Linka C <small>(20 stanic)</small></label>
+  </div>
+  <select id="stationSelect"><option value="">Najít stanici…</option></select>
+</div>
+
+<div id="keyForm">
+  <div class="box">
+    <h2>Google Maps API klíč</h2>
+    <p>Pro zobrazení Google Map je potřeba API klíč s povoleným <b>Maps JavaScript API</b>.
+      Klíč se uloží jen ve vašem prohlížeči. Případně jej předejte v URL: <code>index.html?key=VÁŠ_KLÍČ</code>
+      nebo vyplňte konstantu <code>GOOGLE_MAPS_API_KEY</code> v souboru.</p>
+    <input id="keyInput" placeholder="AIza…" autocomplete="off">
+    <button id="keySave">Načíst mapu</button>
+  </div>
+</div>
+
+<script>
+// Sem můžete napevno vložit svůj klíč:
+const GOOGLE_MAPS_API_KEY = "";
+
+const LINES = {
+  A: {
+    name: "Linka A", color: "#00A562",
+    stations: [
+      ["Nemocnice Motol", 50.0749, 14.3407],
+      ["Petřiny", 50.0867, 14.3450],
+      ["Nádraží Veleslavín", 50.0956, 14.3474],
+      ["Bořislavka", 50.0985, 14.3627],
+      ["Dejvická", 50.1005, 14.3933],
+      ["Hradčanská", 50.0973, 14.4036],
+      ["Malostranská", 50.0911, 14.4094],
+      ["Staroměstská", 50.0881, 14.4171],
+      ["Můstek", 50.0838, 14.4234],
+      ["Muzeum", 50.0794, 14.4307],
+      ["Náměstí Míru", 50.0752, 14.4377],
+      ["Jiřího z Poděbrad", 50.0779, 14.4500],
+      ["Flora", 50.0782, 14.4622],
+      ["Želivského", 50.0785, 14.4745],
+      ["Strašnická", 50.0731, 14.4904],
+      ["Skalka", 50.0681, 14.5070],
+      ["Depo Hostivař", 50.0754, 14.5153],
+    ],
+  },
+  B: {
+    name: "Linka B", color: "#F8B322",
+    stations: [
+      ["Zličín", 50.0534, 14.2909],
+      ["Stodůlky", 50.0466, 14.3071],
+      ["Luka", 50.0454, 14.3219],
+      ["Lužiny", 50.0444, 14.3307],
+      ["Hůrka", 50.0499, 14.3426],
+      ["Nové Butovice", 50.0510, 14.3523],
+      ["Jinonice", 50.0546, 14.3700],
+      ["Radlická", 50.0581, 14.3888],
+      ["Smíchovské nádraží", 50.0617, 14.4089],
+      ["Anděl", 50.0707, 14.4037],
+      ["Karlovo náměstí", 50.0749, 14.4180],
+      ["Národní třída", 50.0802, 14.4199],
+      ["Můstek", 50.0838, 14.4234],
+      ["Náměstí Republiky", 50.0890, 14.4310],
+      ["Florenc", 50.0906, 14.4385],
+      ["Křižíkova", 50.0929, 14.4516],
+      ["Invalidovna", 50.0969, 14.4637],
+      ["Palmovka", 50.1040, 14.4747],
+      ["Českomoravská", 50.1066, 14.4924],
+      ["Vysočanská", 50.1103, 14.5014],
+      ["Kolbenova", 50.1103, 14.5162],
+      ["Hloubětín", 50.1062, 14.5374],
+      ["Rajská zahrada", 50.1062, 14.5602],
+      ["Černý Most", 50.1093, 14.5776],
+    ],
+  },
+  C: {
+    name: "Linka C", color: "#E3001A",
+    stations: [
+      ["Letňany", 50.1255, 14.5155],
+      ["Prosek", 50.1192, 14.4986],
+      ["Střížkov", 50.1265, 14.4893],
+      ["Ládví", 50.1265, 14.4695],
+      ["Kobylisy", 50.1240, 14.4537],
+      ["Nádraží Holešovice", 50.1093, 14.4400],
+      ["Vltavská", 50.0997, 14.4382],
+      ["Florenc", 50.0906, 14.4385],
+      ["Hlavní nádraží", 50.0832, 14.4344],
+      ["Muzeum", 50.0794, 14.4307],
+      ["I. P. Pavlova", 50.0750, 14.4305],
+      ["Vyšehrad", 50.0627, 14.4307],
+      ["Pražského povstání", 50.0563, 14.4337],
+      ["Pankrác", 50.0513, 14.4393],
+      ["Budějovická", 50.0443, 14.4490],
+      ["Kačerov", 50.0418, 14.4596],
+      ["Roztyly", 50.0378, 14.4777],
+      ["Chodov", 50.0315, 14.4914],
+      ["Opatov", 50.0277, 14.5076],
+      ["Háje", 50.0306, 14.5267],
+    ],
+  },
+};
+
+function getApiKey() {
+  const fromUrl = new URLSearchParams(location.search).get("key");
+  if (fromUrl) return fromUrl;
+  if (GOOGLE_MAPS_API_KEY) return GOOGLE_MAPS_API_KEY;
+  try { return localStorage.getItem("gmapsKey") || ""; } catch { return ""; }
+}
+
+function loadGoogleMaps(key) {
+  const s = document.createElement("script");
+  s.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(key) +
+          "&callback=initMap&language=cs&region=CZ&v=weekly";
+  s.async = true;
+  document.head.appendChild(s);
+}
+
+// Google volá při neplatném klíči
+window.gm_authFailure = function () {
+  try { localStorage.removeItem("gmapsKey"); } catch {}
+  alert("Google Maps API klíč je neplatný nebo nemá povolené Maps JavaScript API.");
+};
+
+window.initMap = function () {
+  const map = new google.maps.Map(document.getElementById("map"), {
+    center: { lat: 50.0835, lng: 14.4341 },
+    zoom: 12,
+    minZoom: 10,
+    mapTypeControl: true,
+    streetViewControl: true,
+    fullscreenControl: true,
+    gestureHandling: "greedy",
+    clickableIcons: false,
+  });
+
+  // Souhrn stanic: jméno -> {pos, lines[]} (přestupní stanice mají více linek)
+  const stationIndex = new Map();
+  for (const [id, line] of Object.entries(LINES)) {
+    for (const [name, lat, lng] of line.stations) {
+      if (!stationIndex.has(name)) stationIndex.set(name, { name, lat, lng, lines: [] });
+      stationIndex.get(name).lines.push(id);
+    }
+  }
+
+  const info = new google.maps.InfoWindow();
+  const layers = {}; // id -> {polyline, markers[]}
+  const LABEL_ZOOM = 14;
+
+  for (const [id, line] of Object.entries(LINES)) {
+    const path = line.stations.map(([, lat, lng]) => ({ lat, lng }));
+    // obrys pro lepší čitelnost
+    const casing = new google.maps.Polyline({
+      path, map, strokeColor: "#ffffff", strokeOpacity: 0.9, strokeWeight: 9, zIndex: 1,
+    });
+    const polyline = new google.maps.Polyline({
+      path, map, strokeColor: line.color, strokeOpacity: 1, strokeWeight: 6, zIndex: 2,
+    });
+    layers[id] = { polyline, casing, markers: [] };
+  }
+
+  for (const st of stationIndex.values()) {
+    const transfer = st.lines.length > 1;
+    const color = LINES[st.lines[0]].color;
+    const marker = new google.maps.Marker({
+      position: { lat: st.lat, lng: st.lng },
+      map,
+      title: st.name,
+      zIndex: transfer ? 20 : 10,
+      icon: {
+        path: google.maps.SymbolPath.CIRCLE,
+        scale: transfer ? 8 : 5.5,
+        fillColor: "#ffffff",
+        fillOpacity: 1,
+        strokeColor: transfer ? "#1d1d1f" : color,
+        strokeWeight: transfer ? 3 : 3,
+        labelOrigin: new google.maps.Point(0, -2.6),
+      },
+    });
+    marker.st = st;
+    marker.addListener("click", () => {
+      const badges = st.lines.map(l => `<span class="badge ${l}">${l}</span>`).join("");
+      info.setContent(`<div class="iw"><b>${st.name}</b><br>${badges}${transfer ? " přestupní stanice" : ""}</div>`);
+      info.open({ map, anchor: marker });
+    });
+    st.marker = marker;
+    for (const l of st.lines) layers[l].markers.push(marker);
+  }
+
+  // Popisky stanic jen při větším přiblížení
+  function updateLabels() {
+    const show = map.getZoom() >= LABEL_ZOOM;
+    for (const st of stationIndex.values()) {
+      st.marker.setLabel(show && st.marker.getVisible() ? {
+        text: st.name, fontSize: "12px", fontWeight: "600", color: "#1d1d1f",
+        className: "station-label",
+      } : null);
+    }
+  }
+  map.addListener("zoom_changed", updateLabels);
+
+  // Zapínání/vypínání linek
+  const visible = { A: true, B: true, C: true };
+  function applyVisibility() {
+    for (const [id, layer] of Object.entries(layers)) {
+      layer.polyline.setVisible(visible[id]);
+      layer.casing.setVisible(visible[id]);
+    }
+    for (const st of stationIndex.values()) {
+      st.marker.setVisible(st.lines.some(l => visible[l]));
+    }
+    updateLabels();
+  }
+  document.querySelectorAll(".legend input").forEach(cb => {
+    cb.addEventListener("change", () => { visible[cb.dataset.line] = cb.checked; applyVisibility(); });
+  });
+
+  // Vyhledání stanice
+  const sel = document.getElementById("stationSelect");
+  [...stationIndex.values()]
+    .sort((a, b) => a.name.localeCompare(b.name, "cs"))
+    .forEach(st => {
+      const o = document.createElement("option");
+      o.value = st.name; o.textContent = `${st.name} (${st.lines.join(", ")})`;
+      sel.appendChild(o);
+    });
+  sel.addEventListener("change", () => {
+    const st = stationIndex.get(sel.value);
+    if (!st) return;
+    map.panTo({ lat: st.lat, lng: st.lng });
+    map.setZoom(16);
+    google.maps.event.trigger(st.marker, "click");
+  });
+
+  // Přizpůsobit výřez celé síti
+  const bounds = new google.maps.LatLngBounds();
+  stationIndex.forEach(st => bounds.extend({ lat: st.lat, lng: st.lng }));
+  map.fitBounds(bounds, 40);
+
+  document.getElementById("panel").hidden = false;
+  updateLabels();
+};
+
+(function start() {
+  const key = getApiKey();
+  if (key) { loadGoogleMaps(key); return; }
+  const form = document.getElementById("keyForm");
+  form.style.display = "flex";
+  document.getElementById("keySave").addEventListener("click", () => {
+    const k = document.getElementById("keyInput").value.trim();
+    if (!k) return;
+    try { localStorage.setItem("gmapsKey", k); } catch {}
+    form.style.display = "none";
+    loadGoogleMaps(k);
+  });
+})();
+</script>
+<style>
+  .station-label { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+</style>
+</body>
+</html>
