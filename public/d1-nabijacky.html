@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="app-version" content="1.1.0">
 <title>Nabíjačky pri D1</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -59,6 +60,8 @@
   .leaflet-popup-content table { border-collapse: collapse; margin-top: 4px; }
   .leaflet-popup-content td { padding: 1px 8px 1px 0; vertical-align: top; }
   .leaflet-popup-content td:first-child { color: #6b6b70; }
+  .nav-link { display: inline-block; margin-top: 8px; font-size: 13px; color: #1f6fd1; text-decoration: none; }
+  .nav-link:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -71,6 +74,7 @@
       <button class="toggle" id="collapse" title="Zbaliť/rozbaliť">▾</button>
     </div>
     <p>Nabíjacie stanice pre elektroautá priamo na diaľnici D1 alebo najviac 2 km od nej (vzdušnou čiarou). Dáta: OpenStreetMap, načítané živo.</p>
+    <a class="nav-link" href="./">← Metro Praha</a>
     <div class="legend">
       <label><input type="checkbox" data-cat="on" checked><span class="dot on"></span> Priamo na diaľnici (do 300 m) <span id="c-on"></span></label>
       <label><input type="checkbox" data-cat="near" checked><span class="dot near"></span> Do 2 km od diaľnice <span id="c-near"></span></label>
@@ -382,5 +386,6 @@ function load() {
 }
 load();
 </script>
+<script src="app-version.js" defer></script>
 </body>
 </html>
