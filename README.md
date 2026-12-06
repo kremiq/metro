@@ -1,9 +1,8 @@
 # metro
 
-Statické mapy nasadené na Cloudflare Workers (statické súbory z `public/`, konfigurácia `wrangler.jsonc`).
+Statická mapa metra Praha nasadená na Cloudflare Workers (statické súbory z `public/`, konfigurácia `wrangler.jsonc`).
 
 - `/` – mapa metra Praha (linky A, B, C)
-- `/d1-nabijacky.html` – nabíjačky pre elektroautá do 2 km od D1 (Bratislava – Liptov)
 
 ## Verzia a automatické obnovenie
 

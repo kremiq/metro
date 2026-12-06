@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="1.1.0">
+<meta name="app-version" content="1.2.0">
 <title>Metro Praha – mapa</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -54,8 +54,6 @@
   }
   .station-label::before { display: none; }
   .hide-labels .station-label { visibility: hidden; }
-  .nav-link { display: inline-block; margin-top: 8px; font-size: 13px; color: #1f6fd1; text-decoration: none; }
-  .nav-link:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -69,7 +67,6 @@
     <label><input type="checkbox" data-line="C" checked><span class="badge C">C</span> Linka C <small>(20 stanic)</small></label>
   </div>
   <select id="stationSelect"><option value="">Najít stanici…</option></select>
-  <a class="nav-link" href="d1-nabijacky.html">Nabíjačky pri D1 →</a>
 </div>
 
 <script>
